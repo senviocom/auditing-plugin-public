@@ -217,22 +217,22 @@ It runs only in the register's own page, with that page's cookies, and sends
 nothing anywhere else. In the tab of the register:
 
 1. **Already loaded?** Run:
-   `typeof vz === 'undefined' ? 'načíst' : vz.version === '2.0.3' && vz.selfCheck === 'délka 39776, hash 6277bac1' ? 'OK' : 'načíst'`
+   `typeof vz === 'undefined' ? 'načíst' : vz.version === '2.1.0' && vz.selfCheck === 'délka 39776, hash b1d6359b' ? 'OK' : 'načíst'`
 2. `načíst`: run this loader exactly as written:
 
 <!-- loader: verejne-zdroje.js -->
 ```js
 await new Promise(function (done) {
-  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.0.3/plugins/iauditing/skills/iauditing/references/verejne-zdroje.js',
-    'https://senviocom.github.io/auditing-plugin-public/helpers/2.0.3/verejne-zdroje.js'];
+  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.1.0/plugins/iauditing/skills/iauditing/references/verejne-zdroje.js',
+    'https://senviocom.github.io/auditing-plugin-public/helpers/2.1.0/verejne-zdroje.js'];
   (function next(i) {
     if (i === urls.length) return done('nenačteno');
     var s = document.createElement('script');
     s.src = urls[i];
-    s.integrity = 'sha384-B/u7Isn7HrnTMgYDVbOMiTpDF6ewXEN76O4eV1JBoWnKKtUXvQAXjqjeNcStsDHl';
+    s.integrity = 'sha384-c/OtehUU0pEscre18omzhm+YONtAaE+vBroNkzh7ECLcQZb16vX1pHGVCPHw4+X5';
     s.crossOrigin = 'anonymous';
     s.referrerPolicy = 'no-referrer';
-    s.onload = function () { done((typeof vz === 'object' && vz.version === '2.0.3' && 'verejne-zdroje 2.0.3 loaded, ' + vz.selfCheck) || 'nenačteno'); };
+    s.onload = function () { done((typeof vz === 'object' && vz.version === '2.1.0' && 'verejne-zdroje 2.1.0 loaded, ' + vz.selfCheck) || 'nenačteno'); };
     s.onerror = function () { s.remove(); next(i + 1); };
     document.head.appendChild(s);
   })(0);
@@ -246,7 +246,7 @@ await new Promise(function (done) {
    tool, as for `iaud.js`. Either way the result must be exactly:
 
 ```
-verejne-zdroje 2.0.3 loaded, délka 39776, hash 6277bac1
+verejne-zdroje 2.1.0 loaded, délka 39776, hash b1d6359b
 ```
 
 A different length or hash means it arrived incomplete: load it once more;

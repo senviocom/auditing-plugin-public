@@ -40,8 +40,11 @@ don't look for one.
   contract, the appointment of the auditor, independence, the team). Ask
   the user; never guess these, not even as a proposal.
 
-Say in a few Czech lines how you will handle the questions, e.g. "Otázku 1
-zkusím najít ve výpisu z rejstříku, u otázek 3 a 4 se vás zeptám."
+Say in a few Czech lines how you will handle the questions, each with its
+full text (SKILL.md, "Language and tone"), e.g. "V proceduře 101: otázku 1 („Obchodní
+firma a IČO účetní jednotky“) zkusím najít ve výpisu z rejstříku. Na otázky
+3 („Kdy byl auditor jmenován?“) a 4 („Kdo za klienta odpovídá za účetní
+závěrku?“) se vás zeptám."
 
 ## 2. Find the documents
 
@@ -118,7 +121,8 @@ general knowledge, from a similar document or from what is "usual". Ask:
 1. First **where to look**: "Výpis z ESM ve složce není. Máte ho od
    klienta? Uložte ho prosím do složky, nebo mi řekněte, kde ho najdu."
 2. Only then, as the last resort, **the answer itself**: "Pokud ho nemáte
-   po ruce, napište mi, co mám k otázce 2 uvést."
+   po ruce, napište mi, co mám k otázce 2 („Kdo jsou skuteční majitelé
+   účetní jednotky?“) uvést."
 
 For questions only the auditor knows, ask directly and concretely, e.g.
 "Kdy a kým byl auditor pro toto období jmenován? Máte zápis z valné hromady
@@ -130,8 +134,10 @@ nebo rozhodnutí jediného akcionáře?" Mention what you did find, if anything
 Show it in Czech, one block per question: číslo, otázka, navržená odpověď
 and **důkaz** (the file and page with a short quote of the document's words,
 only as much as the user needs to check it). Then a block **"Potřebuji od
-vás"** with every question you asked in step 6, numbered by the procedure's
-question numbers.
+vás"** with every question you asked in step 6: the procedure's question
+number **and the question's full text**, then what you need ("Procedura 101, otázka 3 –
+„Kdy byl auditor jmenován?“: máte zápis z valné hromady?"). Never the
+number alone.
 
 Then go on with "Saving answers" in SKILL.md: the items get your answers;
 the usual preview, then one question: "Mám to takto zapsat do

@@ -9,7 +9,7 @@
 (function installSections(root) {
   'use strict';
 
-  var VERSION = '2.0.3';
+  var VERSION = '2.1.0';
   var NAME = 'iaud-sections';
 
   var isModule = typeof module === 'object' && module.exports;

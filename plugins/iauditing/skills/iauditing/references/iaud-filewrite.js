@@ -3,14 +3,20 @@
 // file to the browser's JavaScript tool after iaud.js, iaud-write.js and
 // iaud-files.js; it evaluates to "iaud-filewrite <version> loaded, délka <n>,
 // hash <h>". Every change has the rails of iaud-write (PLAN §5): open zakázka →
-// role → preview → the user's "ano" → one write → read back, never repeated.
+// role → preview → confirm (after the user's "ano" for detach, rename and
+// delete; right away for upload and attach, which the skills do without
+// asking since 2.1.0) → one write → read back, never repeated.
 // A file to upload never passes through Claude: the page asks iAuditing for an
 // upload URL and Claude's shell sends the file there with curl (uploadFile),
-// then the page confirms it and reads it back (finishUpload).
+// then the page confirms it and reads it back (finishUpload). When the shell
+// can't reach the file storage (Cowork's sandbox), the file goes through the
+// page instead (via: 'page'): the page shows a file field, the browser tool
+// (Claude in Chrome's file_upload) puts the file from the folder into it, and
+// the page checks it against the folder's size and SHA-256 and sends it itself.
 (function installFileWrite(root) {
   'use strict';
 
-  var VERSION = '2.0.3';
+  var VERSION = '2.1.0';
   var NAME = 'iaud-filewrite';
 
   var isModule = typeof module === 'object' && module.exports;
@@ -107,7 +113,9 @@
     var problem = nameProblem(file.name);
     if (problem) return problem;
     if (NOT_UPLOADED[extension(file.name)]) return 'soubory TXT a CSV iAuditing při nahrání od Clauda odmítá. ' + UPLOAD_YOURSELF;
-    if (typeof file.path !== 'string' || file.path.charAt(0) !== '/' || hasControl(file.path)) {
+    if (file.via === 'page') {
+      // The page route needs no shell path: the browser tool picks the file.
+    } else if (typeof file.path !== 'string' || file.path.charAt(0) !== '/' || hasControl(file.path)) {
       return 'chybí celá cesta k souboru ve složce (začíná „/“).';
     }
     if (!(Number.isInteger(file.size) && file.size > 0)) return 'chybí velikost souboru v bajtech, změřená ve složce.';
@@ -201,7 +209,7 @@
   function uploadFile(engagement, file, options) {
     file = file || {};
     var want = { name: typeof file.name === 'string' ? file.name.normalize('NFC') : file.name, path: file.path,
-      size: Number(file.size), sha256: String(file.sha256 || '').toLowerCase() };
+      size: Number(file.size), sha256: String(file.sha256 || '').toLowerCase(), via: file.via === 'page' ? 'page' : 'shell' };
     return guarded(engagement, options, function () {
       var problem = fileProblem(want);
       if (problem) return Promise.reject(fail('BAD_FILE', 'Soubor nenahraji: ' + problem));
@@ -214,9 +222,9 @@
         preview.file = brief({ name: want.name, mimetype: contentType, size: want.size });
         return {
           problems: problems,
-          sig: ['upload', ctx.audit.auditId, want.name, want.path, want.size, want.sha256, same.map(function (d) { return d.storageId; })],
+          sig: ['upload', ctx.audit.auditId, want.name, want.via, want.path, want.size, want.sha256, same.map(function (d) { return d.storageId; })],
           preview: preview,
-          perform: function () { return requestSlot(ctx, want, contentType); },
+          perform: function () { return want.via === 'page' ? startPageUpload(ctx, want, contentType) : requestSlot(ctx, want, contentType); },
         };
       });
     });
@@ -225,23 +233,32 @@
   // Uploads waiting for Claude's curl, by storageId.
   var pending = {};
 
-  function requestSlot(ctx, file, contentType) {
-    var r = reportOf('upload', ctx);
-    var base64Sha = hexToBase64(file.sha256);
+  // Asks iAuditing for an upload URL (valid 180 s) and the signed headers the
+  // PUT must carry.
+  function uploadSlot(ctx, file, contentType, base64Sha) {
     return core.apiGet('staff/me/get').then(function (me) {
       if (!me || !me.userId) throw fail('UNEXPECTED', 'iAuditing nevrátil, kdo je přihlášený.');
       var headers = { 'Content-Type': contentType, 'x-amz-checksum-sha256': base64Sha, 'if-none-match': '*',
         'x-amz-meta-uploaderid': me.userId, 'x-amz-meta-tenantid': tenant() };
       return core.apiSend('POST', 'storage/upload', { name: file.name, contentType: contentType, size: file.size,
         auditId: ctx.audit.auditId, sha256: base64Sha }).then(function (slot) {
-        pending[slot.storageId] = { ctx: ctx, file: file, base64Sha: base64Sha };
-        r.ok = true;
-        r.done = false;
-        r.storageId = slot.storageId;
-        r.command = curlCommand(file.path, slot.uploadUrl, headers);
-        r.message = 'iAuditing připravil místo pro soubor „' + file.name + '“; posílám ho tam přímo ze složky.';
-        return r;
+        return { slot: slot, headers: headers };
       });
+    });
+  }
+
+  function requestSlot(ctx, file, contentType) {
+    var r = reportOf('upload', ctx);
+    var base64Sha = hexToBase64(file.sha256);
+    return uploadSlot(ctx, file, contentType, base64Sha).then(function (got) {
+      var slot = got.slot;
+      pending[slot.storageId] = { ctx: ctx, file: file, base64Sha: base64Sha };
+      r.ok = true;
+      r.done = false;
+      r.storageId = slot.storageId;
+      r.command = curlCommand(file.path, slot.uploadUrl, got.headers);
+      r.message = 'iAuditing připravil místo pro soubor „' + file.name + '“; posílám ho tam přímo ze složky.';
+      return r;
     }).catch(function (err) {
       // A slot that is never confirmed doesn't show up in Soubory (V5).
       r.error = err.message;
@@ -263,20 +280,28 @@
         'stránka mezitím znovu načetla); nic neměním. Podívejte se prosím do Souborů. Pokud tam soubor není: ' + UPLOAD_YOURSELF));
     }
     delete pending[storageId];
-    var ctx = p.ctx;
+    if (p.via === 'page') return finishPageUpload(p);
     var name = p.file.name;
-    var r = reportOf('upload', ctx);
+    var r = reportOf('upload', p.ctx);
     r.done = true;
     var code = Number(result && result.httpStatus);
     if (code !== 200) {
       // Blocked on the way (a sandbox proxy prints 000), refused or expired:
-      // the unconfirmed slot never shows up in Soubory, and Claude doesn't
-      // try another route.
+      // the unconfirmed slot never shows up in Soubory; Claude then tries
+      // the page route (via: 'page') once, nothing else.
       r.uploadYourself = true;
       r.message = 'Soubor „' + name + '“ se mi ze složky do iAuditingu poslat nepodařilo (curl: ' + (code || '000') +
         '); v Souborech nic nepřibylo. ' + UPLOAD_YOURSELF;
       return Promise.resolve(r);
     }
+    return confirmUpload(storageId, p, r);
+  }
+
+  // Confirms an uploaded file in Soubory and reads it back by downloading it
+  // and comparing its SHA-256.
+  function confirmUpload(storageId, p, r) {
+    var ctx = p.ctx;
+    var name = p.file.name;
     var confirmed = false;
     return core.apiSend('POST', files.docsBase(ctx.audit) + '/' + storageId + '/confirm', { name: name }).then(function () {
       confirmed = true;
@@ -303,6 +328,101 @@
       r.uploadYourself = true;
       r.message += r.uncertain ? ' Pokud soubor v Souborech není: ' + UPLOAD_YOURSELF : ' V Souborech nic nepřibylo. ' + UPLOAD_YOURSELF;
       return r;
+    });
+  }
+
+  // -- upload through the page (via: 'page')
+
+  var pageSeq = 0;
+
+  // Shows a file field in the page for the browser tool to put the file into.
+  function startPageUpload(ctx, file, contentType) {
+    var r = reportOf('upload', ctx);
+    var doc = root.document;
+    if (!doc || !doc.body) {
+      r.uploadYourself = true;
+      r.message = 'Soubor „' + file.name + '“ přes stránku poslat nejde (stránka iAuditingu není otevřená); v Souborech nic nepřibylo. ' + UPLOAD_YOURSELF;
+      return Promise.resolve(r);
+    }
+    // A page upload that was never finished (the browser tool failed, or
+    // the run stopped) leaves its field and pending entry: clear them.
+    Object.keys(pending).forEach(function (k) {
+      var old = pending[k];
+      if (old.via !== 'page') return;
+      if (old.input && old.input.parentNode) old.input.parentNode.removeChild(old.input);
+      delete pending[k];
+    });
+    pageSeq += 1;
+    var id = 'iaud-upload-' + pageSeq + '-' + Date.now().toString(36);
+    var input = doc.createElement('input');
+    input.type = 'file';
+    input.id = id;
+    input.setAttribute('aria-label', 'Claude: nahrání souboru ' + file.name);
+    input.setAttribute('accept', '.' + extension(file.name));
+    input.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483647;background:#fff;';
+    doc.body.appendChild(input);
+    pending[id] = { ctx: ctx, file: file, base64Sha: hexToBase64(file.sha256), contentType: contentType, input: input, via: 'page' };
+    r.ok = true;
+    r.done = false;
+    r.uploadId = id;
+    r.selector = '#' + id;
+    r.message = 'Do stránky iAuditingu jsem přidal pole pro soubor „' + file.name + '“; vložím do něj soubor ze složky a odešlu ho.';
+    return Promise.resolve(r);
+  }
+
+  // Sends the file the browser tool put into the field: checks it is the
+  // folder's file (size and SHA-256), asks for an upload URL, PUTs it from the
+  // page, then confirms and reads it back like the shell route.
+  function finishPageUpload(p) {
+    var name = p.file.name;
+    var r = reportOf('upload', p.ctx);
+    r.done = true;
+    var input = p.input;
+    function cleanup() { if (input && input.parentNode) input.parentNode.removeChild(input); }
+    function giveUp(why) {
+      cleanup();
+      r.ok = false;
+      r.uploadYourself = true;
+      r.message = 'Soubor „' + name + '“ se mi do iAuditingu poslat nepodařilo (' + why + '); v Souborech nic nepřibylo. ' + UPLOAD_YOURSELF;
+      return r;
+    }
+    var picked = input && input.files && input.files[0];
+    if (!picked) return Promise.resolve(giveUp('soubor se do stránky nevložil'));
+    if (picked.size !== p.file.size) return Promise.resolve(giveUp('vložený soubor má jinou velikost než soubor ve složce'));
+    var bytes;
+    return picked.arrayBuffer().then(function (buf) {
+      bytes = buf;
+      return digest(buf);
+    }).then(function (hash) {
+      if (toBase64(hash) !== p.base64Sha) return giveUp('vložený soubor má jiný obsah než soubor ve složce');
+      return uploadSlot(p.ctx, p.file, p.contentType, p.base64Sha).then(function (got) {
+        return root.fetch(got.slot.uploadUrl, { method: 'PUT', headers: got.headers, body: bytes }).then(function (res) {
+          if (!res.ok) return giveUp('úložiště iAuditingu odpovědělo ' + res.status);
+          cleanup();
+          return confirmUpload(got.slot.storageId, p, r);
+        }, function (err) { return giveUp('odeslání se nepovedlo: ' + err.message); });
+      }, function (err) { return giveUp(err.message); });
+    }, function (err) { return giveUp('soubor ze stránky nejde přečíst: ' + err.message); });
+  }
+
+  // Read-only: is the file of this name in Soubory the folder's file? Same
+  // size and SHA-256 (downloaded and hashed in the page). For uploading and
+  // attaching without asking, where a different file of the same name must
+  // not be attached instead.
+  function sameFile(engagement, name, want) {
+    want = want || {};
+    var sha = String(want.sha256 || '').toLowerCase();
+    var size = Number(want.size);
+    if (typeof name !== 'string' || !/^[0-9a-f]{64}$/.test(sha) || !(Number.isInteger(size) && size > 0)) {
+      return Promise.reject(fail('BAD_FILE', 'Chybí název, velikost nebo kontrolní součet SHA-256 souboru ze složky.'));
+    }
+    return openAudit(engagement).then(function (ctx) {
+      var d = ctx.docs.filter(function (x) { return files.loose(x.name) === files.loose(name.normalize('NFC')); })[0];
+      if (!d) return { exists: false, same: false };
+      if (d.size !== size) return { exists: true, same: false, name: d.name };
+      return files.download(ctx.audit, d).then(digest).then(function (hash) {
+        return { exists: true, same: toBase64(hash) === hexToBase64(sha), name: d.name };
+      });
     });
   }
 
@@ -491,6 +611,7 @@
 
   core.publish('uploadFile', uploadFile);
   core.publish('finishUpload', finishUpload);
+  core.publish('sameFile', sameFile);
   core.publish('attachFile', attachFile);
   core.publish('detachFile', detachFile);
   core.publish('renameFile', renameFile);

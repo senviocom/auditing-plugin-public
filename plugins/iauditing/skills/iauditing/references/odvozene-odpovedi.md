@@ -72,8 +72,10 @@ For each question you prepare:
   several joined with `; `. Citations stay in the chat; iAuditing gets only
   the answer.
 - **Empty earlier answer** (`empty: true`): don't build on it and don't
-  fill the gap yourself. Say e.g. "Otázka 7 v proceduře 120 zatím není
-  vyplněná, proto na ní nestavím." Leave the question for later or ask the
+  fill the gap yourself. Say e.g. "Otázka 7 v proceduře 120 („Byla
+  stanovena hladina významnosti?“) zatím není vyplněná, proto na ní
+  nestavím." (always with the question's text, SKILL.md "Language and
+  tone"). Leave the question for later or ask the
   user.
 - **A procedure that is still in progress** (`status` Rozpracováno, or
   `progress` not full): mention it once; its answers may still change.

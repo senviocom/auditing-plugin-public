@@ -34,7 +34,9 @@ don't look for one.
 - **Public register** (obchodní rejstřík, Sbírka listin, ESM, ARES,
   insolvence, DPH, sanctions): use a copy in the folder or in Soubory if
   there is one; otherwise follow `references/verejne-zdroje.md` (ESM, which
-  is closed to the public, goes to the user).
+  is closed to the public, goes to the user). In `/vyplnit-zakazku` the
+  registers are read only after the user asked for them; until then such a
+  question is a *rejstřík* group (that skill's §4.1, step 4).
 - **Only the auditor knows**: work the auditor performed, meetings and
   discussions, who reviewed or signed off, the firm's own records (the audit
   contract, the appointment of the auditor, independence, the team). Ask

@@ -6,17 +6,17 @@
 // role → preview → confirm (after the user's "ano" for detach, rename and
 // delete; right away for upload and attach, which the skills do without
 // asking since 2.1.0) → one write → read back, never repeated.
-// A file to upload never passes through Claude: the page asks iAuditing for an
-// upload URL and Claude's shell sends the file there with curl (uploadFile),
-// then the page confirms it and reads it back (finishUpload). When the shell
-// can't reach the file storage (Cowork's sandbox), the file goes through the
-// page instead (via: 'page'): the page shows a file field, the browser tool
-// (Claude in Chrome's file_upload) puts the file from the folder into it, and
-// the page checks it against the folder's size and SHA-256 and sends it itself.
+// A file to upload never passes through the chat: the page shows a file
+// field, the browser tool (Claude in Chrome's file_upload) puts the file from
+// the folder into it, and the page checks it against the folder's size and
+// SHA-256, asks iAuditing for an upload URL, sends it, confirms it and reads
+// it back (uploadFile, then finishUpload). The signed upload URL stays in the
+// page: up to 2.1.0 it went to Claude's shell as a curl command, which Claude
+// in Chrome blocks ("BLOCKED: Cookie/query string data", 2.2.0 Cowork run).
 (function installFileWrite(root) {
   'use strict';
 
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   var NAME = 'iaud-filewrite';
 
   var isModule = typeof module === 'object' && module.exports;
@@ -101,40 +101,19 @@
     return btoa(s);
   }
 
-  function hasControl(s) {
-    for (var i = 0; i < s.length; i++) if (s.charCodeAt(i) < 32) return true;
-    return false;
-  }
-
   // Why this file from the workspace folder can't be uploaded, or null. The
-  // file is {name, path, size, sha256}: the name in Soubory, its absolute path
-  // in Claude's shell, its size in bytes and its hex SHA-256.
+  // file is {name, size, sha256}: the name in Soubory, its size in bytes and
+  // its hex SHA-256.
   function fileProblem(file) {
     var problem = nameProblem(file.name);
     if (problem) return problem;
     if (NOT_UPLOADED[extension(file.name)]) return 'soubory TXT a CSV iAuditing při nahrání od Clauda odmítá. ' + UPLOAD_YOURSELF;
-    if (file.via === 'page') {
-      // The page route needs no shell path: the browser tool picks the file.
-    } else if (typeof file.path !== 'string' || file.path.charAt(0) !== '/' || hasControl(file.path)) {
-      return 'chybí celá cesta k souboru ve složce (začíná „/“).';
-    }
     if (!(Number.isInteger(file.size) && file.size > 0)) return 'chybí velikost souboru v bajtech, změřená ve složce.';
     if (file.size > MAX_UPLOAD) {
       return 'soubor má ' + files.sizeLabel(file.size) + ', iAuditing přijme nejvýš ' + files.sizeLabel(MAX_UPLOAD) + '.';
     }
     if (!/^[0-9a-f]{64}$/.test(file.sha256)) return 'chybí kontrolní součet SHA-256 celého souboru, spočítaný ve složce.';
     return null;
-  }
-
-  // One shell word in single quotes; an inner ' becomes '\''.
-  var SQ = String.fromCharCode(39);
-  function shellWord(s) { return SQ + String(s).split(SQ).join(SQ + String.fromCharCode(92) + SQ + SQ) + SQ; }
-
-  // The curl PUT Claude runs in its shell: it prints only the HTTP code.
-  function curlCommand(path, url, headers) {
-    var out = 'curl -sS -o /dev/null -w ' + shellWord('%{http_code}') + ' --max-time 600 -X PUT --data-binary @' + shellWord(path);
-    Object.keys(headers).forEach(function (k) { out += ' -H ' + shellWord(k + ': ' + headers[k]); });
-    return out + ' ' + shellWord(url);
   }
 
   // -- the confirmation, shared by every change
@@ -203,13 +182,13 @@
 
   // Uploads a file from Claude's workspace folder into the zakázka's Soubory
   // without its bytes passing through Claude. After the confirmed preview the
-  // page asks iAuditing for an upload URL (valid 180 s) and returns `command`,
-  // a curl PUT with the signed headers, for Claude's shell; finishUpload then
-  // confirms the file and reads it back (V5).
+  // page shows a file field for the browser tool; finishUpload then sends the
+  // file from the page, confirms it and reads it back (V5). `path` and `via`
+  // (the curl route up to 2.1.0) are ignored.
   function uploadFile(engagement, file, options) {
     file = file || {};
-    var want = { name: typeof file.name === 'string' ? file.name.normalize('NFC') : file.name, path: file.path,
-      size: Number(file.size), sha256: String(file.sha256 || '').toLowerCase(), via: file.via === 'page' ? 'page' : 'shell' };
+    var want = { name: typeof file.name === 'string' ? file.name.normalize('NFC') : file.name,
+      size: Number(file.size), sha256: String(file.sha256 || '').toLowerCase() };
     return guarded(engagement, options, function () {
       var problem = fileProblem(want);
       if (problem) return Promise.reject(fail('BAD_FILE', 'Soubor nenahraji: ' + problem));
@@ -222,15 +201,15 @@
         preview.file = brief({ name: want.name, mimetype: contentType, size: want.size });
         return {
           problems: problems,
-          sig: ['upload', ctx.audit.auditId, want.name, want.via, want.path, want.size, want.sha256, same.map(function (d) { return d.storageId; })],
+          sig: ['upload', ctx.audit.auditId, want.name, want.size, want.sha256, same.map(function (d) { return d.storageId; })],
           preview: preview,
-          perform: function () { return want.via === 'page' ? startPageUpload(ctx, want, contentType) : requestSlot(ctx, want, contentType); },
+          perform: function () { return startPageUpload(ctx, want, contentType); },
         };
       });
     });
   }
 
-  // Uploads waiting for Claude's curl, by storageId.
+  // Page uploads waiting for finishUpload, by uploadId.
   var pending = {};
 
   // Asks iAuditing for an upload URL (valid 180 s) and the signed headers the
@@ -247,54 +226,18 @@
     });
   }
 
-  function requestSlot(ctx, file, contentType) {
-    var r = reportOf('upload', ctx);
-    var base64Sha = hexToBase64(file.sha256);
-    return uploadSlot(ctx, file, contentType, base64Sha).then(function (got) {
-      var slot = got.slot;
-      pending[slot.storageId] = { ctx: ctx, file: file, base64Sha: base64Sha };
-      r.ok = true;
-      r.done = false;
-      r.storageId = slot.storageId;
-      r.command = curlCommand(file.path, slot.uploadUrl, got.headers);
-      r.message = 'iAuditing připravil místo pro soubor „' + file.name + '“; posílám ho tam přímo ze složky.';
-      return r;
-    }).catch(function (err) {
-      // A slot that is never confirmed doesn't show up in Soubory (V5).
-      r.error = err.message;
-      r.code = err.code;
-      r.uploadYourself = true;
-      r.message = 'Nahrání se nepovedlo (' + err.message + '); v Souborech nic nepřibylo. ' + UPLOAD_YOURSELF;
-      return r;
-    });
-  }
-
-  // Finishes an upload after Claude ran `command`: httpStatus is the code curl
-  // printed. Confirms the file in Soubory and reads it back by downloading it
-  // and comparing its SHA-256. Each upload is finished once.
-  function finishUpload(storageId, result) {
-    var p = pending[storageId];
+  // Finishes a page upload after the browser tool put the file into the
+  // field (or failed to): sends it, confirms it and reads it back. Each upload
+  // is finished once.
+  function finishUpload(uploadId) {
+    var p = pending[uploadId];
     if (!p) {
       // Finished already, or the page reloaded since uploadFile (pending lives in the page only).
-      return Promise.reject(fail('NOT_PENDING', 'Nahrání souboru ' + storageId + ' tady nečeká na dokončení (skončilo, nebo se ' +
+      return Promise.reject(fail('NOT_PENDING', 'Nahrání souboru ' + uploadId + ' tady nečeká na dokončení (skončilo, nebo se ' +
         'stránka mezitím znovu načetla); nic neměním. Podívejte se prosím do Souborů. Pokud tam soubor není: ' + UPLOAD_YOURSELF));
     }
-    delete pending[storageId];
-    if (p.via === 'page') return finishPageUpload(p);
-    var name = p.file.name;
-    var r = reportOf('upload', p.ctx);
-    r.done = true;
-    var code = Number(result && result.httpStatus);
-    if (code !== 200) {
-      // Blocked on the way (a sandbox proxy prints 000), refused or expired:
-      // the unconfirmed slot never shows up in Soubory; Claude then tries
-      // the page route (via: 'page') once, nothing else.
-      r.uploadYourself = true;
-      r.message = 'Soubor „' + name + '“ se mi ze složky do iAuditingu poslat nepodařilo (curl: ' + (code || '000') +
-        '); v Souborech nic nepřibylo. ' + UPLOAD_YOURSELF;
-      return Promise.resolve(r);
-    }
-    return confirmUpload(storageId, p, r);
+    delete pending[uploadId];
+    return finishPageUpload(p);
   }
 
   // Confirms an uploaded file in Soubory and reads it back by downloading it
@@ -331,7 +274,7 @@
     });
   }
 
-  // -- upload through the page (via: 'page')
+  // -- the file field
 
   var pageSeq = 0;
 
@@ -348,7 +291,6 @@
     // the run stopped) leaves its field and pending entry: clear them.
     Object.keys(pending).forEach(function (k) {
       var old = pending[k];
-      if (old.via !== 'page') return;
       if (old.input && old.input.parentNode) old.input.parentNode.removeChild(old.input);
       delete pending[k];
     });
@@ -361,7 +303,7 @@
     input.setAttribute('accept', '.' + extension(file.name));
     input.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483647;background:#fff;';
     doc.body.appendChild(input);
-    pending[id] = { ctx: ctx, file: file, base64Sha: hexToBase64(file.sha256), contentType: contentType, input: input, via: 'page' };
+    pending[id] = { ctx: ctx, file: file, base64Sha: hexToBase64(file.sha256), contentType: contentType, input: input };
     r.ok = true;
     r.done = false;
     r.uploadId = id;
@@ -372,7 +314,7 @@
 
   // Sends the file the browser tool put into the field: checks it is the
   // folder's file (size and SHA-256), asks for an upload URL, PUTs it from the
-  // page, then confirms and reads it back like the shell route.
+  // page, then confirms and reads it back.
   function finishPageUpload(p) {
     var name = p.file.name;
     var r = reportOf('upload', p.ctx);

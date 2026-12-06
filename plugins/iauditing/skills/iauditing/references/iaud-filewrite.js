@@ -16,7 +16,7 @@
 (function installFileWrite(root) {
   'use strict';
 
-  var VERSION = '2.2.0';
+  var VERSION = '2.2.1';
   var NAME = 'iaud-filewrite';
 
   var isModule = typeof module === 'object' && module.exports;

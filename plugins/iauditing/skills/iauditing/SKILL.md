@@ -298,7 +298,7 @@ what is saved instead (see "A step stopped by a safety classifier" in
 Run each snippet below with `javascript_tool` on the iAuditing tab.
 
 1. **Already loaded?** Run:
-   `typeof iaud === 'undefined' ? 'chybí' : iaud.version === '2.2.0' && iaud.selfCheck === 'délka 48545, hash 7fa90149' ? 'OK' : 'jiná verze'`
+   `typeof iaud === 'undefined' ? 'chybí' : iaud.version === '2.2.1' && iaud.selfCheck === 'délka 48545, hash ed56127d' ? 'OK' : 'jiná verze'`
    - `OK`: go to step 2.
 2. **Otherwise** (`chybí` or `jiná verze`; a full page reload removes the
    helper), run this loader exactly as written. The page fetches the helper
@@ -308,16 +308,16 @@ Run each snippet below with `javascript_tool` on the iAuditing tab.
 <!-- loader: iaud.js -->
 ```js
 await new Promise(function (done) {
-  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.0/plugins/iauditing/skills/iauditing/references/iaud.js',
-    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.0/iaud.js'];
+  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.1/plugins/iauditing/skills/iauditing/references/iaud.js',
+    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.1/iaud.js'];
   (function next(i) {
     if (i === urls.length) return done('nenačteno');
     var s = document.createElement('script');
     s.src = urls[i];
-    s.integrity = 'sha384-XdRwn+omizwOYewdtz097NEXF8CcsFm0D+0EdxPezTeHKY02fEAdTl1GLy0ePDVG';
+    s.integrity = 'sha384-UYjM/kO1bNkBudPQOWDP9wdrj8YgU2JYd5XC45sgkC/2xFf7w5Qi+iJWGf0jUdza';
     s.crossOrigin = 'anonymous';
     s.referrerPolicy = 'no-referrer';
-    s.onload = function () { done((typeof iaud === 'object' && iaud.version === '2.2.0' && 'iaud 2.2.0 loaded, ' + iaud.selfCheck) || 'nenačteno'); };
+    s.onload = function () { done((typeof iaud === 'object' && iaud.version === '2.2.1' && 'iaud 2.2.1 loaded, ' + iaud.selfCheck) || 'nenačteno'); };
     s.onerror = function () { s.remove(); next(i + 1); };
     document.head.appendChild(s);
   })(0);
@@ -337,7 +337,7 @@ await new Promise(function (done) {
 The result must be exactly:
 
 ```
-iaud 2.2.0 loaded, délka 48545, hash 7fa90149
+iaud 2.2.1 loaded, délka 48545, hash ed56127d
 ```
 
 A different length or hash means the helper arrived incomplete or changed.
@@ -527,22 +527,22 @@ iAuditing's stored counters on purpose.
 ### Load the write part (once per tab, after iaud.js)
 
 1. Make sure `iaud.js` is loaded (step 1). Then run:
-   `(typeof iaud !== 'undefined' && iaud.extensions && iaud.extensions['iaud-write']) === 'délka 28039, hash 1a2a82d0' ? 'OK' : 'načíst'`
+   `(typeof iaud !== 'undefined' && iaud.extensions && iaud.extensions['iaud-write']) === 'délka 28039, hash e3abda0b' ? 'OK' : 'načíst'`
 2. `načíst`: run this loader exactly as written:
 
 <!-- loader: iaud-write.js -->
 ```js
 await new Promise(function (done) {
-  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.0/plugins/iauditing/skills/iauditing/references/iaud-write.js',
-    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.0/iaud-write.js'];
+  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.1/plugins/iauditing/skills/iauditing/references/iaud-write.js',
+    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.1/iaud-write.js'];
   (function next(i) {
     if (i === urls.length) return done('nenačteno');
     var s = document.createElement('script');
     s.src = urls[i];
-    s.integrity = 'sha384-BRAtKJZKpSNDul4XOosZ5Vr6IUZjNqNoGeFwOUVnkz31ckVVEw/rw9DXrmqCaC3i';
+    s.integrity = 'sha384-OHkn5mpOoXxWR8zQ5iN4nmYwlRpDiVTEuhKDW2vajOLMeT1i8oW+9dwRVha18SZR';
     s.crossOrigin = 'anonymous';
     s.referrerPolicy = 'no-referrer';
-    s.onload = function () { done((typeof iaud === 'object' && iaud.extensions && iaud.extensions['iaud-write'] && 'iaud-write 2.2.0 loaded, ' + iaud.extensions['iaud-write']) || 'nenačteno'); };
+    s.onload = function () { done((typeof iaud === 'object' && iaud.extensions && iaud.extensions['iaud-write'] && 'iaud-write 2.2.1 loaded, ' + iaud.extensions['iaud-write']) || 'nenačteno'); };
     s.onerror = function () { s.remove(); next(i + 1); };
     document.head.appendChild(s);
   })(0);
@@ -555,7 +555,7 @@ await new Promise(function (done) {
    JavaScript tool, as for `iaud.js`. Either way the result must be exactly:
 
 ```
-iaud-write 2.2.0 loaded, délka 28039, hash 1a2a82d0
+iaud-write 2.2.1 loaded, délka 28039, hash e3abda0b
 ```
 
 The same rule as in step 1 applies: a different length or hash, or a text

@@ -19,22 +19,22 @@ loader exactly as written, and never go on with a different length or hash.
 ### Reading: `iaud-files.js` (once per tab, after iaud.js)
 
 1. Make sure `iaud.js` is loaded (SKILL.md, step 1). Then run:
-   `(typeof iaud !== 'undefined' && iaud.extensions && iaud.extensions['iaud-files']) === 'délka 42607, hash 7a24a067' ? 'OK' : 'načíst'`
+   `(typeof iaud !== 'undefined' && iaud.extensions && iaud.extensions['iaud-files']) === 'délka 42607, hash 98f63b10' ? 'OK' : 'načíst'`
 2. `načíst`: run this loader exactly as written:
 
 <!-- loader: iaud-files.js -->
 ```js
 await new Promise(function (done) {
-  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.0/plugins/iauditing/skills/iauditing/references/iaud-files.js',
-    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.0/iaud-files.js'];
+  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.1/plugins/iauditing/skills/iauditing/references/iaud-files.js',
+    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.1/iaud-files.js'];
   (function next(i) {
     if (i === urls.length) return done('nenačteno');
     var s = document.createElement('script');
     s.src = urls[i];
-    s.integrity = 'sha384-l6PLfAXtrT6lpOsRcTi3SS4f+60PZkfMNGP17MYp4kt1LHzq+08NCjlVlUkR/P0W';
+    s.integrity = 'sha384-CmihPAMWHzMbreGS+locgrCJMudyaXYR9LUwI1uBMkJNDgtL96EgP5uN33ylHGzB';
     s.crossOrigin = 'anonymous';
     s.referrerPolicy = 'no-referrer';
-    s.onload = function () { done((typeof iaud === 'object' && iaud.extensions && iaud.extensions['iaud-files'] && 'iaud-files 2.2.0 loaded, ' + iaud.extensions['iaud-files']) || 'nenačteno'); };
+    s.onload = function () { done((typeof iaud === 'object' && iaud.extensions && iaud.extensions['iaud-files'] && 'iaud-files 2.2.1 loaded, ' + iaud.extensions['iaud-files']) || 'nenačteno'); };
     s.onerror = function () { s.remove(); next(i + 1); };
     document.head.appendChild(s);
   })(0);
@@ -47,7 +47,7 @@ await new Promise(function (done) {
    result must be exactly:
 
 ```
-iaud-files 2.2.0 loaded, délka 42607, hash 7a24a067
+iaud-files 2.2.1 loaded, délka 42607, hash 98f63b10
 ```
 
 Same rule as for the other files: on a different length or hash, or a text
@@ -60,22 +60,22 @@ Uploading, attaching, detaching, renaming and deleting need this part too.
 `iaud-write.js` loads as in SKILL.md, "Saving answers".
 
 1. Make sure `iaud.js`, `iaud-write.js` and `iaud-files.js` are loaded. Then run:
-   `(typeof iaud !== 'undefined' && iaud.extensions && iaud.extensions['iaud-filewrite']) === 'délka 27174, hash 9aa5896c' ? 'OK' : 'načíst'`
+   `(typeof iaud !== 'undefined' && iaud.extensions && iaud.extensions['iaud-filewrite']) === 'délka 27174, hash 7cb47175' ? 'OK' : 'načíst'`
 2. `načíst`: run this loader exactly as written:
 
 <!-- loader: iaud-filewrite.js -->
 ```js
 await new Promise(function (done) {
-  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.0/plugins/iauditing/skills/iauditing/references/iaud-filewrite.js',
-    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.0/iaud-filewrite.js'];
+  var urls = ['https://cdn.jsdelivr.net/gh/senviocom/auditing-plugin-public@iauditing-v2.2.1/plugins/iauditing/skills/iauditing/references/iaud-filewrite.js',
+    'https://senviocom.github.io/auditing-plugin-public/helpers/2.2.1/iaud-filewrite.js'];
   (function next(i) {
     if (i === urls.length) return done('nenačteno');
     var s = document.createElement('script');
     s.src = urls[i];
-    s.integrity = 'sha384-gZQ+9jLdbUyQC+S+V34geecMKlxF43hIOnPZTyfWlVAXUfIsis3yN/uEBIOOM+SQ';
+    s.integrity = 'sha384-3FqEIpzllHj/486aoGA2+842xQcwGMfh6MEotYTL+VSZC3IBxju9yuDjuQ8bdNfE';
     s.crossOrigin = 'anonymous';
     s.referrerPolicy = 'no-referrer';
-    s.onload = function () { done((typeof iaud === 'object' && iaud.extensions && iaud.extensions['iaud-filewrite'] && 'iaud-filewrite 2.2.0 loaded, ' + iaud.extensions['iaud-filewrite']) || 'nenačteno'); };
+    s.onload = function () { done((typeof iaud === 'object' && iaud.extensions && iaud.extensions['iaud-filewrite'] && 'iaud-filewrite 2.2.1 loaded, ' + iaud.extensions['iaud-filewrite']) || 'nenačteno'); };
     s.onerror = function () { s.remove(); next(i + 1); };
     document.head.appendChild(s);
   })(0);
@@ -88,7 +88,7 @@ await new Promise(function (done) {
    result must be exactly:
 
 ```
-iaud-filewrite 2.2.0 loaded, délka 27174, hash 9aa5896c
+iaud-filewrite 2.2.1 loaded, délka 27174, hash 7cb47175
 ```
 
 Same rule as for the other files; the order is `iaud.js`, `iaud-write.js`,

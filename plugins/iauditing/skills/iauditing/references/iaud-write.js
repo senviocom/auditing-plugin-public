@@ -8,7 +8,7 @@
 (function installWrite(root) {
   'use strict';
 
-  var VERSION = '2.2.1';
+  var VERSION = '2.2.2';
   var NAME = 'iaud-write';
 
   var isModule = typeof module === 'object' && module.exports;

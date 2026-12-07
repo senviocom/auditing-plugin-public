@@ -13,10 +13,10 @@
 (function install(root) {
   'use strict';
 
-  var VERSION = '2.2.1';
+  var VERSION = '2.2.2';
 
   // The iAuditing version this helper was tested against (PLAN.md §6).
-  var TESTED_APP_VERSION = '1.5.1';
+  var TESTED_APP_VERSION = '1.5.2';
 
   var ROLE_LABELS = {
     auditor: 'Auditor',
